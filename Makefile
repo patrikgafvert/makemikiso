@@ -419,17 +419,33 @@ CONFIG_INPUT=y
 CONFIG_INPUT_KEYBOARD=y
 CONFIG_KEYBOARD_ATKBD=y
 
-# BIOS Textläge
+# BIOS: VGA-textläge. Fungerar bara när firmware/GRUB lämnar kvar textläge.
+# Under UEFI, eller när GRUB kör gfxterm, används DRM+fbcon nedan istället.
 CONFIG_VGA_CONSOLE=y
 
-# Modern EFI / VESA konsol via DRM (Ersätter gamla FB)
+# Grafisk konsol: DRM -> fbdev-emulering -> fbcon.
+# Detta krävs för text/inloggning på skärmen både vid BIOS/VESA och UEFI.
+# Utan DRM_FBDEV_EMULATION sätts FB_CORE aldrig, och då filtreras
+# CONFIG_FRAMEBUFFER_CONSOLE bort av Kconfig trots att den står här.
 CONFIG_DRM=y
-CONFIG_DRM_SILENT=y             # (Om den finns tillgänglig i din build)
-CONFIG_DRM_SIMPLEDRM=y
-CONFIG_SYSFB_SIMPLEFB=y
+CONFIG_DRM_KMS_HELPER=y
+CONFIG_DRM_CLIENT_SELECTION=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_DRM_CLIENT_DEFAULT_FBDEV=y
 CONFIG_FRAMEBUFFER_CONSOLE=y
-CONFIG_FONTS=y
+CONFIG_FB_DEVICE=y
+CONFIG_FONT_SUPPORT=y
 CONFIG_FONT_8x16=y
+
+# BIOS/VESA: DRM-drivrutinen ersätter gamla vesafb.
+# UEFI: DRM-drivrutinen ersätter gamla efifb.
+# SYSFB_SIMPLEFB är deprecated och blockerar båda, så den stängs av här.
+# CONFIG_SYSFB_SIMPLEFB is not set
+CONFIG_DRM_VESADRM=y
+CONFIG_DRM_EFIDRM=y
+
+# Extra: simpledrm för firmware/DT som redan lämnat en simple-framebuffer.
+CONFIG_DRM_SIMPLEDRM=y
 
 CONFIG_BLOCK=y
 CONFIG_BLK_DEV=y
