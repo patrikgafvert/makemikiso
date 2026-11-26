@@ -377,15 +377,35 @@ nameserver $(SECDNS)
 endef
 
 define file_kernelkconfig
+# --- Arkitektur och kompatibilitet ---
 CONFIG_64BIT=y
 CONFIG_IA32_EMULATION=y
 CONFIG_COMPAT_32BIT_TIME=y
+
+# --- EFI/UEFI-stöd och EFI-stub (GRUB kan boota bzImage direkt) ---
 CONFIG_EFI=y
 CONFIG_EFI_STUB=y
 
+# --- Användar-/processmodell (multiuser och 16-bit UID:er) ---
 CONFIG_MULTIUSER=y
 CONFIG_UID16=y
 
+# --- allnoconfig sätter annars även default-y-symboler till n ---
+# Syscall-familjer som annars saknas (ENOSYS):
+#   EPOLL        -> epoll_create()/epoll_wait()
+#   AIO          -> io_setup()/io_submit()
+#   SYSVIPC      -> shmget()/semget()/msgget()
+#   POSIX_MQUEUE -> mq_open()/mq_send() (kräver NET, som vi har)
+#   USERFAULTFD  -> userfaultfd()
+# SMP: använd alla kärnor istället för bara en.
+CONFIG_SMP=y
+CONFIG_EPOLL=y
+CONFIG_AIO=y
+CONFIG_SYSVIPC=y
+CONFIG_POSIX_MQUEUE=y
+CONFIG_USERFAULTFD=y
+
+# --- Schemaläggning och timers: tickless idle, 1000 Hz, POSIX-timers ---
 CONFIG_NO_HZ=y
 CONFIG_HZ_1000=y
 CONFIG_NO_HZ_IDLE=y
@@ -396,25 +416,35 @@ CONFIG_HIGH_RES_TIMERS=y
 CONFIG_SIGNALFD=y
 CONFIG_TIMERFD=y
 CONFIG_EVENTFD=y
-CONFIG_SHMEM=y
 
+# --- PCI-buss och ACPI (strömbrytare/temperatur etc.) ---
 CONFIG_PCI=y
+# MSI/MSI-X behövs av många moderna PCI-enheter.
+CONFIG_PCI_MSI=y
 CONFIG_ACPI=y
 CONFIG_ACPI_BUTTON=y
+
+# --- Grundläggande kärnfunktioner och lås ---
+# Futexar används av glibc/pthread, CROSS_MEMORY_ATTACH ger
+# process_vm_readv()/process_vm_writev(), RSEQ ger restart-sekvenser.
 CONFIG_FUTEX=y
 CONFIG_CROSS_MEMORY_ATTACH=y
 CONFIG_RSEQ=y
+# EXPERIMENTella symboler görs valbara; PRINTK ger logg till konsolerna.
 CONFIG_EXPERT=y
 CONFIG_PRINTK=y
 
-#Do serial devices like ttyS0
+# --- Seriell konsoll ttyS0 (8250/16550) ---
 CONFIG_SERIAL_8250=y
 CONFIG_SERIAL_8250_CONSOLE=y
 
-# Bas i systemet
+# --- Terminaler, tangentbord och pseudo-terminaler ---
 CONFIG_TTY=y
 CONFIG_VT=y
 CONFIG_VT_CONSOLE=y
+# Unix98 PTY: /dev/ptmx + /dev/pts/N. Krävs för interaktiva SSH-sessioner
+# via dropbear, inte bara för konsollen på tty0/ttyS0.
+CONFIG_UNIX98_PTYS=y
 CONFIG_INPUT=y
 CONFIG_INPUT_KEYBOARD=y
 CONFIG_KEYBOARD_ATKBD=y
@@ -447,35 +477,41 @@ CONFIG_DRM_EFIDRM=y
 # Extra: simpledrm för firmware/DT som redan lämnat en simple-framebuffer.
 CONFIG_DRM_SIMPLEDRM=y
 
+# --- Blocklager och initramfs ---
 CONFIG_BLOCK=y
 CONFIG_BLK_DEV=y
 CONFIG_BLK_DEV_INITRD=y
+# POSIX-fillås (flock/fcntl) som används av libc och verktyg.
 CONFIG_FILE_LOCKING=y
+# Optimera för liten storlek hellre än fart (passar initramfs/ISO).
 CONFIG_CC_OPTIMIZE_FOR_SIZE=y
 
-#Run elf and script files.
+# --- Binärformat: kör ELF-program och shell-skript ---
 CONFIG_BINFMT_ELF=y
 CONFIG_BINFMT_SCRIPT=y
 
+# --- /sys och /proc ---
 CONFIG_SYSFS=y
 CONFIG_PROC_FS=y
-CONFIG_PROC_SYSCTL=y
+# PROC_SYSCTL finns inte längre i 7.3.4; SYSCTL är symbolen som ger /proc/sys.
+CONFIG_SYSCTL=y
 
-#Create temp file system.
+# --- tmpfs/shmem: delat minne och /dev/shm ---
+CONFIG_SHMEM=y
 CONFIG_TMPFS=y
 CONFIG_TMPFS_POSIX_ACL=y
 
-#Inotify support for userspace
+# --- inotify: filsystemshändelser till userspace ---
 CONFIG_INOTIFY_USER=y
 
-#Auto make /dev and do mount it to /dev
+# --- devtmpfs: skapa /dev automatiskt och montera det via /init ---
 CONFIG_DEVTMPFS=y
 CONFIG_DEVTMPFS_MOUNT=y
 
-#Do support initramfs copressed with xz
+# --- initramfs-komprimering: xz (motsvarar initramfs.cpio.xz) ---
 CONFIG_RD_XZ=y
 
-#Compressed kernel with xz.
+# --- Komprimera själva kerneln med xz; övriga kompressorer avstängda ---
 CONFIG_KERNEL_XZ=y
 # CONFIG_HAVE_KERNEL_GZIP is not set
 # CONFIG_HAVE_KERNEL_BZIP2 is not set
@@ -485,27 +521,33 @@ CONFIG_HAVE_KERNEL_XZ=y
 # CONFIG_HAVE_KERNEL_LZ4 is not set
 # CONFIG_HAVE_KERNEL_ZSTD is not set
 
-#Put .config file as compressed in proc.
+# --- Bädda in .config i kerneln (/proc/config.gz för felsökning) ---
 CONFIG_IKCONFIG=y
 CONFIG_IKCONFIG_PROC=y
 
+# --- Maskinvarurandom som extra entropikälla (CRNG funkar även utan) ---
 CONFIG_HW_RANDOM=y
 
+# --- Realtidsklocka: CMOS-driver + sätt systemklockan vid boot ---
 CONFIG_RTC_CLASS=y
+# Utan en RTC-driver gör RTC_HCTOSYS inget. CMOS-RTC är standard på x86.
+CONFIG_RTC_DRV_CMOS=y
 CONFIG_RTC_HCTOSYS=y
 CONFIG_RTC_INTF_SYSFS=y
 CONFIG_RTC_INTF_DEV=y
 
+# --- Unix-domain sockets: lokal IPC för glibc, dnsmasq och dropbear ---
 CONFIG_UNIX=y
 
+# --- Nätverk: kärna, Ethernet, IPv4 och diagnosverktyg ---
 CONFIG_NET=y
 CONFIG_NET_CORE=y
 CONFIG_NETDEVICES=y
 CONFIG_ETHERNET=y
 CONFIG_INET=y
-CONFIG_DNS_RESOLVER=y
 CONFIG_PACKET=y
 CONFIG_PACKET_DIAG=y
+# Drivrutiner för Intel NIC (e1000/e1000e) och ethtool-netlink.
 CONFIG_NET_VENDOR_INTEL=y
 CONFIG_E1000=y
 CONFIG_E1000E=y
