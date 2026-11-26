@@ -377,88 +377,71 @@ nameserver $(SECDNS)
 endef
 
 define file_kernelkconfig
-# --- Arkitektur och kompatibilitet ---
+# --- EXPERT first so that dependent symbols can be resolved ---
+CONFIG_EXPERT=y
+
+# --- Architecture ---
 CONFIG_64BIT=y
 CONFIG_IA32_EMULATION=y
 CONFIG_COMPAT_32BIT_TIME=y
+CONFIG_MULTIUSER=y
 
-# --- EFI/UEFI-stöd och EFI-stub (GRUB kan boota bzImage direkt) ---
+# --- Boot: EFI stub (GRUB/UEFI can boot bzImage directly); BIOS needs nothing extra ---
 CONFIG_EFI=y
 CONFIG_EFI_STUB=y
 
-# --- Användar-/processmodell (multiuser och 16-bit UID:er) ---
-CONFIG_MULTIUSER=y
-CONFIG_UID16=y
-
-# --- allnoconfig sätter annars även default-y-symboler till n ---
-# Syscall-familjer som annars saknas (ENOSYS):
-#   EPOLL        -> epoll_create()/epoll_wait()
-#   AIO          -> io_setup()/io_submit()
-#   SYSVIPC      -> shmget()/semget()/msgget()
-#   POSIX_MQUEUE -> mq_open()/mq_send() (kräver NET, som vi har)
-#   USERFAULTFD  -> userfaultfd()
-# SMP: använd alla kärnor istället för bara en.
+# --- CPU, interrupts, ACPI, PCI ---
 CONFIG_SMP=y
+CONFIG_ACPI=y
+CONFIG_ACPI_BUTTON=y
+CONFIG_PCI=y
+CONFIG_PCI_MSI=y
+CONFIG_PCI_QUIRKS=y
+CONFIG_HPET_TIMER=y
+CONFIG_ACPI_PROCESSOR=y
+
+# --- Core syscall families (allnoconfig turns these off) ---
+CONFIG_FUTEX=y
 CONFIG_EPOLL=y
 CONFIG_AIO=y
 CONFIG_SYSVIPC=y
 CONFIG_POSIX_MQUEUE=y
 CONFIG_USERFAULTFD=y
-
-# --- Schemaläggning och timers: tickless idle, 1000 Hz, POSIX-timers ---
-CONFIG_NO_HZ=y
-CONFIG_HZ_1000=y
-CONFIG_NO_HZ_IDLE=y
-CONFIG_NO_HZ_COMMON=y
-CONFIG_CPU_ISOLATION=y
-CONFIG_POSIX_TIMERS=y
-CONFIG_HIGH_RES_TIMERS=y
+CONFIG_CROSS_MEMORY_ATTACH=y
+CONFIG_RSEQ=y
 CONFIG_SIGNALFD=y
 CONFIG_TIMERFD=y
 CONFIG_EVENTFD=y
-
-# --- PCI-buss och ACPI (strömbrytare/temperatur etc.) ---
-CONFIG_PCI=y
-# MSI/MSI-X behövs av många moderna PCI-enheter.
-CONFIG_PCI_MSI=y
-CONFIG_ACPI=y
-CONFIG_ACPI_BUTTON=y
-
-# --- Grundläggande kärnfunktioner och lås ---
-# Futexar används av glibc/pthread, CROSS_MEMORY_ATTACH ger
-# process_vm_readv()/process_vm_writev(), RSEQ ger restart-sekvenser.
-CONFIG_FUTEX=y
-CONFIG_CROSS_MEMORY_ATTACH=y
-CONFIG_RSEQ=y
-# EXPERIMENTella symboler görs valbara; PRINTK ger logg till konsolerna.
-CONFIG_EXPERT=y
+CONFIG_INOTIFY_USER=y
+CONFIG_FILE_LOCKING=y
 CONFIG_PRINTK=y
 
-# --- Seriell konsoll ttyS0 (8250/16550) ---
+# --- Timers ---
+CONFIG_NO_HZ=y
+CONFIG_NO_HZ_IDLE=y
+CONFIG_HZ_250=y
+CONFIG_POSIX_TIMERS=y
+CONFIG_HIGH_RES_TIMERS=y
+
+# --- Serial console ---
 CONFIG_SERIAL_8250=y
+CONFIG_SERIAL_8250_PNP=y
 CONFIG_SERIAL_8250_CONSOLE=y
 
-# --- Terminaler, tangentbord och pseudo-terminaler ---
+# --- TTY, PTY (SSH) ---
 CONFIG_TTY=y
 CONFIG_VT=y
 CONFIG_VT_CONSOLE=y
-# Unix98 PTY: /dev/ptmx + /dev/pts/N. Krävs för interaktiva SSH-sessioner
-# via dropbear, inte bara för konsollen på tty0/ttyS0.
 CONFIG_UNIX98_PTYS=y
+
+# --- Input: PS/2 keyboard only (no USB support) ---
 CONFIG_INPUT=y
 CONFIG_INPUT_KEYBOARD=y
 CONFIG_KEYBOARD_ATKBD=y
 
-# BIOS: VGA-textläge. Fungerar bara när firmware/GRUB lämnar kvar textläge.
-# Under UEFI, eller när GRUB kör gfxterm, används DRM+fbcon nedan istället.
+# --- Display: VGA text (BIOS only) + DRM/fbcon (BIOS/VESA and UEFI/GOP) ---
 CONFIG_VGA_CONSOLE=y
-
-# Grafisk konsol: DRM -> fbdev-emulering -> fbcon.
-# Detta krävs för text/inloggning på skärmen både vid BIOS/VESA och UEFI.
-# Utan DRM_FBDEV_EMULATION sätts FB_CORE aldrig, och då filtreras
-# CONFIG_FRAMEBUFFER_CONSOLE bort av Kconfig trots att den står här.
 CONFIG_DRM=y
-CONFIG_DRM_KMS_HELPER=y
 CONFIG_DRM_CLIENT_SELECTION=y
 CONFIG_DRM_FBDEV_EMULATION=y
 CONFIG_DRM_CLIENT_DEFAULT_FBDEV=y
@@ -466,92 +449,66 @@ CONFIG_FRAMEBUFFER_CONSOLE=y
 CONFIG_FB_DEVICE=y
 CONFIG_FONT_SUPPORT=y
 CONFIG_FONT_8x16=y
-
-# BIOS/VESA: DRM-drivrutinen ersätter gamla vesafb.
-# UEFI: DRM-drivrutinen ersätter gamla efifb.
-# SYSFB_SIMPLEFB är deprecated och blockerar båda, så den stängs av här.
-# CONFIG_SYSFB_SIMPLEFB is not set
 CONFIG_DRM_VESADRM=y
 CONFIG_DRM_EFIDRM=y
-
-# Extra: simpledrm för firmware/DT som redan lämnat en simple-framebuffer.
 CONFIG_DRM_SIMPLEDRM=y
 
-# --- Blocklager och initramfs ---
+# --- Block layer, initramfs ---
 CONFIG_BLOCK=y
 CONFIG_BLK_DEV=y
 CONFIG_BLK_DEV_INITRD=y
-# POSIX-fillås (flock/fcntl) som används av libc och verktyg.
-CONFIG_FILE_LOCKING=y
-# Optimera för liten storlek hellre än fart (passar initramfs/ISO).
-CONFIG_CC_OPTIMIZE_FOR_SIZE=y
+CONFIG_RD_XZ=y
 
-# --- Binärformat: kör ELF-program och shell-skript ---
+# --- Size optimisation and kernel compression ---
+CONFIG_CC_OPTIMIZE_FOR_SIZE=y
+CONFIG_KERNEL_XZ=y
+
+# --- Binary formats ---
 CONFIG_BINFMT_ELF=y
 CONFIG_BINFMT_SCRIPT=y
 
-# --- /sys och /proc ---
+# --- Pseudo filesystems ---
 CONFIG_SYSFS=y
 CONFIG_PROC_FS=y
-# PROC_SYSCTL finns inte längre i 7.3.4; SYSCTL är symbolen som ger /proc/sys.
 CONFIG_SYSCTL=y
-
-# --- tmpfs/shmem: delat minne och /dev/shm ---
 CONFIG_SHMEM=y
 CONFIG_TMPFS=y
 CONFIG_TMPFS_POSIX_ACL=y
-
-# --- inotify: filsystemshändelser till userspace ---
-CONFIG_INOTIFY_USER=y
-
-# --- devtmpfs: skapa /dev automatiskt och montera det via /init ---
 CONFIG_DEVTMPFS=y
 CONFIG_DEVTMPFS_MOUNT=y
 
-# --- initramfs-komprimering: xz (motsvarar initramfs.cpio.xz) ---
-CONFIG_RD_XZ=y
-
-# --- Komprimera själva kerneln med xz; övriga kompressorer avstängda ---
-CONFIG_KERNEL_XZ=y
-# CONFIG_HAVE_KERNEL_GZIP is not set
-# CONFIG_HAVE_KERNEL_BZIP2 is not set
-# CONFIG_HAVE_KERNEL_LZMA is not set
-CONFIG_HAVE_KERNEL_XZ=y
-# CONFIG_HAVE_KERNEL_LZO is not set
-# CONFIG_HAVE_KERNEL_LZ4 is not set
-# CONFIG_HAVE_KERNEL_ZSTD is not set
-
-# --- Bädda in .config i kerneln (/proc/config.gz för felsökning) ---
+# --- Debugging aid: embed .config in the kernel ---
 CONFIG_IKCONFIG=y
 CONFIG_IKCONFIG_PROC=y
 
-# --- Maskinvarurandom som extra entropikälla (CRNG funkar även utan) ---
+# --- Entropy and clock ---
 CONFIG_HW_RANDOM=y
-
-# --- Realtidsklocka: CMOS-driver + sätt systemklockan vid boot ---
 CONFIG_RTC_CLASS=y
-# Utan en RTC-driver gör RTC_HCTOSYS inget. CMOS-RTC är standard på x86.
 CONFIG_RTC_DRV_CMOS=y
 CONFIG_RTC_HCTOSYS=y
 CONFIG_RTC_INTF_SYSFS=y
 CONFIG_RTC_INTF_DEV=y
 
-# --- Unix-domain sockets: lokal IPC för glibc, dnsmasq och dropbear ---
-CONFIG_UNIX=y
-
-# --- Nätverk: kärna, Ethernet, IPv4 och diagnosverktyg ---
+# --- Networking ---
 CONFIG_NET=y
-CONFIG_NET_CORE=y
 CONFIG_NETDEVICES=y
 CONFIG_ETHERNET=y
+CONFIG_UNIX=y
 CONFIG_INET=y
 CONFIG_PACKET=y
 CONFIG_PACKET_DIAG=y
-# Drivrutiner för Intel NIC (e1000/e1000e) och ethtool-netlink.
+CONFIG_ETHTOOL_NETLINK=y
+
+# Intel NICs
 CONFIG_NET_VENDOR_INTEL=y
 CONFIG_E1000=y
 CONFIG_E1000E=y
-CONFIG_ETHTOOL_NETLINK=y
+CONFIG_IGB=y
+CONFIG_IGC=y
+
+# Realtek (very common on desktop/laptop boards)
+CONFIG_NET_VENDOR_REALTEK=y
+CONFIG_R8169=y
 endef
 
 define file_syslinux_cfg
