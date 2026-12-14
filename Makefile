@@ -84,7 +84,9 @@ BUSYBOX_TARBALL=$(BUSYBOX_FILE).tar.bz2
 BUSYBOX_URL=https://busybox.net/downloads/$(BUSYBOX_TARBALL)
 
 XORRISO_FILE=xorriso-$(XORRISO_VER)
-XORRISO_DIR=$(XORRISO_FILE)/
+XORRISO_BASE_VER=$(shell printf '%s' '$(XORRISO_VER)' | sed -E 's/\.pl[0-9]+$$//')
+XORRISO_SRC_DIR=xorriso-$(XORRISO_BASE_VER)
+XORRISO_DIR=$(XORRISO_SRC_DIR)/
 XORRISO_TARBALL=$(XORRISO_FILE).tar.gz
 XORRISO_URL=https://ftp.gnu.org/gnu/xorriso/$(XORRISO_TARBALL)
 
