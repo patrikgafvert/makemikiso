@@ -3,12 +3,11 @@ SHELL:=$(shell which bash)
 ARCH=x86_64
 ISO_FILE=file.iso
 REQUIRED_PROGRAMS=gcc make python3 curl jq bison gawk gperf xz
-MISSING_FILES=$(foreach prog,$(REQUIRED_PROGRAMS),$(shell command -v $(prog) > /dev/null 2>&1 || echo -n >&2 "$(prog) "))
+MISSING_FILES=$(foreach prog,$(REQUIRED_PROGRAMS),$(shell command -v $(prog) >/dev/null 2>&1 || echo $(prog)))
 ROOT_DIR=$(dir $(realpath $(lastword $(MAKEFILE_LIST))))
 OUT_BASE=$(ROOT_DIR)out/
 SRC_BASE=$(ROOT_DIR)src/
 DIST_BASE=$(ROOT_DIR)dist/
-STAMP_BASE=$(ROOT_DIR)stamp/
 INITRAMFS_BASE=$(OUT_BASE)initramfs/
 ROOT_BASE=$(OUT_BASE)root/
 KERNEL_ARGSV=console=tty0 console=ttyS0
@@ -21,10 +20,8 @@ SECDNS=8.8.4.4
 
 KERNEL_FILE=bzImage
 INITRAMFS_FILE=initramfs.cpio.xz
-INITRAMFS_PATHS=/bin /dev /etc /etc/init.d /lib /mnt /mnt/root /proc /sbin /sys /home /usr /usr/bin /usr/sbin /usr/lib64 /var
-INITRAMFS_FILES=/init /etc/inittab /etc/init.d/rcS /etc/passwd /etc/shadow /etc/group /etc/issue /etc/hosts /etc/hostname /etc/services /etc/protocols /etc/profile /etc/resolv.conf /etc/nsswitch.conf /etc/localtime
 
-DOWNLOADCMD=curl -s -O -L -k
+DOWNLOADCMD=curl -fsSL -O
 MAKEOPT=-j$(shell nproc)
 DROPBEAR_PROGRAMS=dropbear dbclient dropbearkey dropbearconvert scp
 
@@ -43,7 +40,7 @@ $(VERSIONS_FILE):
 	@echo "LINUX_VER := $$(curl -s https://www.kernel.org/releases.json | jq -r '.latest_stable.version')" >> $@
 	@echo "SYSLINUX_VER := $$(curl -s https://www.kernel.org/pub/linux/utils/boot/syslinux/ | grep -oE 'syslinux-[0-9]+\.[0-9]+(\.[0-9]+)?\.tar\.(xz|gz)' | sed -E 's/syslinux-(.*)\.tar\.(xz|gz)/\1/' | sort -V | tail -1)" >> $@
 	@echo "BUSYBOX_VER := $$(curl -s https://busybox.net/downloads/ | grep -oE 'busybox-[0-9]+\.[0-9]+\.[0-9]+\.tar\.bz2' | sed 's/busybox-//' | sed 's/\.tar\.bz2//' | sort -V | tail -1)" >> $@
-	@echo "XORRISO_VER := $$(curl -s https://ftp.gnu.org/gnu/xorriso/ | grep -oE 'xorriso-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz' | sed -E 's/xorriso-(.*)\.tar\.gz/\1/' | sort -Vu | tail -1)" >> $@
+	@echo "XORRISO_VER := $$(curl -s https://ftp.gnu.org/gnu/xorriso/ | grep -oE 'xorriso-[0-9]+\.[0-9]+\.[0-9]+(\.pl[0-9]+)?\.tar\.gz' | sed -E 's/xorriso-(.*)\.tar\.gz/\1/' | sort -Vu | tail -1)" >> $@
 	@echo "GLIBC_VER := $$(curl -s https://ftp.gnu.org/gnu/glibc/ | grep -oE 'glibc-[0-9]+\.[0-9]+(\.[0-9]+)?\.tar\.xz' | sed -E 's/glibc-(.*)\.tar\.xz/\1/' | sort -V | tail -1)" >> $@
 	@echo "DROPBEAR_VER := $$(curl -s https://github.com/mkj/dropbear/releases | grep -oE 'DROPBEAR_[0-9]+\.[0-9]+' | sed 's/DROPBEAR_//' | sort -Vu | tail -1)" >> $@
 	@echo "ZLIB_VER := $$(curl -s https://github.com/madler/zlib/releases | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sed 's/v//' | sort -Vu | tail -1)" >> $@
@@ -51,7 +48,7 @@ $(VERSIONS_FILE):
 	@echo "MTOOLS_VER := $$(curl -s https://ftp.gnu.org/gnu/mtools/ | grep -oE 'mtools-[0-9]+\.[0-9]+\.[0-9]+\.tar\.bz2' | sed -E 's/mtools-(.*)\.tar\.bz2/\1/' | sort -Vu | tail -1)" >> $@
 	@echo "UNIFONT_VER := $$(curl -s https://ftp.gnu.org/gnu/unifont/ | grep -oE 'unifont-[0-9]+\.[0-9]+\.[0-9]+' | sort -Vu | tail -1 | sed 's/unifont-//')" >> $@
 	@echo "FREETYPE_VER := $$(curl -s https://download.savannah.gnu.org/releases/freetype/ | grep -oE 'freetype-[0-9]+\.[0-9]+\.[0-9]+\.tar\.xz' | sed 's/freetype-//' | sed 's/\.tar\.xz//' | sort -V | tail -1)" >> $@
-	@echo "DNSMASQ_VER := $$(curl -s https://thekelleys.org.uk/dnsmasq/ | grep -oE 'dnsmasq-[0-9]+\.[0-9]+(\.[0-9]+)?\.tar\.gz' | sed -E 's/dnsmasq-(.*)\.tar\.gz/\1/' | sort -V | tail -1)" >> $@
+	@echo "DNSMASQ_VER := $$(curl -s https://thekelleys.org.uk/dnsmasq/ | grep -oE 'dnsmasq-[0-9]+\.[0-9]+(\.[0-9]+)?\.tar\.xz' | sed -E 's/dnsmasq-(.*)\.tar\.xz/\1/' | sort -V | tail -1)" >> $@
 	@echo "FILEUTIL_VER := $$(curl -s https://www.astron.com/pub/file/ | grep -oE 'file-[0-9]+\.[0-9]+\.tar\.gz' | sed -E 's/file-(.*)\.tar\.gz/\1/' | sort -V | tail -1)" >> $@
 	@echo "Versioner sparade i $(VERSIONS_FILE)."
 	@cat $(VERSIONS_FILE)
@@ -88,8 +85,8 @@ BUSYBOX_URL=https://busybox.net/downloads/$(BUSYBOX_TARBALL)
 
 XORRISO_FILE=xorriso-$(XORRISO_VER)
 XORRISO_DIR=$(XORRISO_FILE)/
-XORRISO_TARBALL=$(XORRISO_FILE).pl02.tar.gz
-XORRISO_URL=https://mirror.bahnhof.net/pub/gnu/xorriso/$(XORRISO_TARBALL)
+XORRISO_TARBALL=$(XORRISO_FILE).tar.gz
+XORRISO_URL=https://ftp.gnu.org/gnu/xorriso/$(XORRISO_TARBALL)
 
 SYSLINUX_FILE=syslinux-$(SYSLINUX_VER)
 SYSLINUX_DIR=$(SYSLINUX_FILE)/
@@ -710,8 +707,8 @@ $(BUSYBOX_BIN): $(GLIBC_LIBC) | $(SRC_BASE)$(BUSYBOX_DIR)
 	$(info compile-busybox-$(BUSYBOX_VER))
 	cd $(SRC_BASE)$(BUSYBOX_DIR) && $(MAKE) distclean
 	cd $(SRC_BASE)$(BUSYBOX_DIR) && $(MAKE) defconfig
-	cd $(SRC_BASE)$(BUSYBOX_DIR) && sed -i 's/^CONFIG_TC=y/# CONFIG_TC is not set/' .config
-	cd $(SRC_BASE)$(BUSYBOX_DIR) && sed -i 's/^CONFIG_FEATURE_IPV6=y/# CONFIG_FEATURE_IPV6 is not set/' .config
+	cd $(SRC_BASE)$(BUSYBOX_DIR) && sed -i -E 's/^CONFIG_TC=.*/# CONFIG_TC is not set/' .config
+	cd $(SRC_BASE)$(BUSYBOX_DIR) && sed -i -E 's/^CONFIG_FEATURE_IPV6=.*/# CONFIG_FEATURE_IPV6 is not set/' .config
 	cd $(SRC_BASE)$(BUSYBOX_DIR) && $(MAKE) $(MAKEOPT) CC="gcc --sysroot=$(INITRAMFS_BASE)" busybox
 
 $(STRACE_BIN): $(GLIBC_LIBC) | $(SRC_BASE)$(STRACE_DIR)
@@ -722,7 +719,8 @@ $(STRACE_BIN): $(GLIBC_LIBC) | $(SRC_BASE)$(STRACE_DIR)
 $(DNSMASQ_BIN): $(GLIBC_LIBC) | $(SRC_BASE)$(DNSMASQ_DIR)
 	$(info compile-dnsmasq-$(DNSMASQ_VER))
 	cd $(SRC_BASE)$(DNSMASQ_DIR) && $(MAKE) $(MAKEOPT) CC="gcc --sysroot=$(INITRAMFS_BASE)" LDFLAGS="-s"
-	cd $(SRC_BASE)$(DNSMASQ_DIR) && cp $(SRC_BASE)$(DNSMASQ_DIR)src/dnsmasq $(INITRAMFS_BASE)sbin
+	mkdir -p $(INITRAMFS_BASE)sbin
+	cp -f $(SRC_BASE)$(DNSMASQ_DIR)src/dnsmasq $(INITRAMFS_BASE)sbin/dnsmasq
 
 $(FILEUTIL_BIN): $(GLIBC_LIBC) | $(SRC_BASE)$(FILEUTIL_DIR)
 	$(info compile-fileutil-$(FILEUTIL_VER))
@@ -748,10 +746,12 @@ $(GRUB_MKIMAGE): $(FREETYPE_LIB) | $(SRC_BASE)$(GRUB_DIR)
 	cd $(SRC_BASE)$(GRUB_DIR) && ./configure --enable-grub-mkfont --enable-target=x86_64 --with-platform=efi --disable-werror --enable-liblzma FREETYPE_CFLAGS="-I $(SRC_BASE)$(FREETYPE_DIR)include" FREETYPE_LIBS="-L $(SRC_BASE)$(FREETYPE_DIR)objs/.libs -lfreetype"
 	cd $(SRC_BASE)$(GRUB_DIR) && $(MAKE) $(MAKEOPT)
 
-$(MTOOLS_MFORMAT) $(MTOOLS_MCOPY): | $(SRC_BASE)$(MTOOLS_DIR)
+$(MTOOLS_MFORMAT): | $(SRC_BASE)$(MTOOLS_DIR)
 	$(info compile-mtools-$(MTOOLS_VER))
 	cd $(SRC_BASE)$(MTOOLS_DIR) && ./configure
 	cd $(SRC_BASE)$(MTOOLS_DIR) && $(MAKE) $(MAKEOPT)
+
+$(MTOOLS_MCOPY): $(MTOOLS_MFORMAT)
 
 $(ZLIB_LIB): $(GLIBC_LIBC) | $(SRC_BASE)$(ZLIB_DIR)
 	$(info compile-zlib-$(ZLIB_VER))
@@ -799,6 +799,8 @@ $(INITRAMFS_OUT): $(BUSYBOX_BIN) $(STRACE_BIN) $(DROPBEAR_BIN) $(ZLIB_LIB) $(LIB
 	done
 	cp -f $(STRACE_BIN) $(INITRAMFS_BASE)sbin/strace
 	chmod 755 $(INITRAMFS_BASE)sbin/strace
+	cp -f $(DNSMASQ_BIN) $(INITRAMFS_BASE)sbin/dnsmasq
+	chmod 755 $(INITRAMFS_BASE)sbin/dnsmasq
 	if [ -d $(INITRAMFS_BASE)lib64 ]; then cp -an $(INITRAMFS_BASE)lib64/. $(INITRAMFS_BASE)usr/lib64/ && rm -rf $(INITRAMFS_BASE)lib64; fi
 	if [ -d $(INITRAMFS_BASE)usr/lib ]; then cp -an $(INITRAMFS_BASE)usr/lib/. $(INITRAMFS_BASE)usr/lib64/ && rm -rf $(INITRAMFS_BASE)usr/lib; fi
 	rm -rf $(INITRAMFS_BASE)usr/share/locale
@@ -841,6 +843,9 @@ $(SYSLINUX_CFG): | $(SRC_BASE)$(SYSLINUX_DIR)
 	$(foreach file,$(SYSLINUX_FILES),ln -sfn $(SRC_BASE)$(SYSLINUX_DIR)/$(file) $(ROOT_BASE)boot/syslinux/$(notdir $(file));)
 	printf "%s\n" "$$file_syslinux_cfg" > $(SYSLINUX_CFG)
 	touch $@
+
+$(SYS_ISOHDPFX) $(SYS_ISOLINUX): $(SYSLINUX_CFG)
+	@test -e $@ || (echo "Saknad syslinux-fil: $@" >&2; exit 1)
 
 $(EFI_IMG): $(MTOOLS_MFORMAT) $(MTOOLS_MCOPY) $(BOOTX64_EFI)
 	$(info make-grub-efi-image)
@@ -949,10 +954,15 @@ run-iso-efi:
 	qemu-system-x86_64 -m 2G -boot d -cdrom $(ISO_FILE) -enable-kvm -cpu max -nic user,model=e1000e -nographic -pflash /usr/share/OVMF/OVMF_CODE_4M.fd
 
 check_tools:
-	$(info Please install these dependencies before running $(MAKEFILE_LIST) again.)
-	$(info $(MISSING_FILES))
+	@missing="$(MISSING_FILES)"; \
+	if [ -n "$$missing" ]; then \
+		echo "Saknade verktyg:$$missing" >&2; \
+		exit 1; \
+	else \
+		echo "Alla verktyg finns."; \
+	fi
 
 copy:
 	scp file.iso patrik@192.168.0.25:Hämtningar
 
-.PHONY: all test clean distclean update-versions run run-iso run-iso-efi check_tools copy passwd group shadow hosts networks protocols services ethers rpc root guest nobody root SHELL
+.PHONY: all clean distclean update-versions run run-iso run-iso-efi check_tools copy
