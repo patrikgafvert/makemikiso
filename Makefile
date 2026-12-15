@@ -199,8 +199,10 @@ set prefix=($$root)/boot/grub
 endef
 
 define file_grub_cfg
+serial --unit=0 --speed=115200
+terminal_input console serial
+terminal_output console serial
 loadfont unifont
-terminal_output gfxterm
 set gfxmode=auto
 set gfxpayload=keep
 set timeout=5
@@ -511,6 +513,7 @@ CONFIG_R8169=y
 endef
 
 define file_syslinux_cfg
+SERIAL 0 115200
 TIMEOUT 10
 PROMPT 1
 DEFAULT linux
