@@ -43,7 +43,7 @@ $(VERSIONS_FILE):
 	@echo "XORRISO_VER := $$(curl -s https://ftp.gnu.org/gnu/xorriso/ | grep -oE 'xorriso-[0-9]+\.[0-9]+\.[0-9]+(\.pl[0-9]+)?\.tar\.gz' | sed -E 's/xorriso-(.*)\.tar\.gz/\1/' | sort -Vu | tail -1)" >> $@
 	@echo "GLIBC_VER := $$(curl -s https://ftp.gnu.org/gnu/glibc/ | grep -oE 'glibc-[0-9]+\.[0-9]+(\.[0-9]+)?\.tar\.xz' | sed -E 's/glibc-(.*)\.tar\.xz/\1/' | sort -V | tail -1)" >> $@
 	@echo "DROPBEAR_VER := $$(curl -s https://github.com/mkj/dropbear/releases | grep -oE 'DROPBEAR_[0-9]+\.[0-9]+' | sed 's/DROPBEAR_//' | sort -Vu | tail -1)" >> $@
-	@echo "ZLIB_VER := $$(curl -s https://github.com/madler/zlib/releases | grep -oE 'releases/tag/v[0-9]+\.[0-9]+(\.[0-9]+)?' | sed -E 's|.*/v||' | sort -V | tail -1)" >> $@
+	@echo "ZLIB_VER := $$(git ls-remote --tags --refs https://github.com/madler/zlib.git | sed -E 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$$' | sed 's/^v//' | sort -V | tail -1)" >> $@
 	@echo "LIBCRYPT_VER := $$(curl -s https://github.com/besser82/libxcrypt/releases.atom | grep -oE '<title>v[0-9]+\.[0-9]+\.[0-9]+' | sed -E 's/<title>v//' | sort -Vu | tail -1)" >> $@
 	@echo "MTOOLS_VER := $$(curl -s https://ftp.gnu.org/gnu/mtools/ | grep -oE 'mtools-[0-9]+\.[0-9]+\.[0-9]+\.tar\.bz2' | sed -E 's/mtools-(.*)\.tar\.bz2/\1/' | sort -Vu | tail -1)" >> $@
 	@echo "UNIFONT_VER := $$(curl -s https://ftp.gnu.org/gnu/unifont/ | grep -oE 'unifont-[0-9]+\.[0-9]+\.[0-9]+' | sort -Vu | tail -1 | sed 's/unifont-//')" >> $@
